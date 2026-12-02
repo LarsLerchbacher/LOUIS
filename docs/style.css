@@ -75,3 +75,7 @@ footer {
 footer a {
     color: white;
 }
+
+pre {
+	text-wrap: wrap;
+}

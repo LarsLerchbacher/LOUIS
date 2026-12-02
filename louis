@@ -1,0 +1,3 @@
+#!/bin/bash
+source /opt/louis/.venv/bin/activate
+python3 /opt/louis/main.py $@

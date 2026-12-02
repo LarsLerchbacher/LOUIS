@@ -30,6 +30,10 @@
                 <li>API key for Mistral AI</li>
             </ul>
             <h3>Installation</h3>
+	    <p>
+		The best way to use LOUIS is via docker. Pull the image from dockerhub using <pre>docker image pull larslerchbacher/louis</pre> and run it with <pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis larslerchbacher/louis:latest</pre> with the configuration lying in <pre>./config/config.json</pre> and the direcotries for state and share data being created. The container will write to them, so you can access the logs from outside the container.
+            </p>
+	    <h4>Manual installation</h4>
             <ol>
                 <li>Clone the repository:
                     <pre>git clone https://github.com/LarsLerchbacher/LOUIS.git</pre>
