@@ -79,6 +79,11 @@ Your user is named {self.config.get_value("username")}
         
         self.last_message = now
 
+        # Merge two user messages into one
+        if self.messages[-1]["role"] == "user" and self.messages[-2]["role"] == "user":
+            self.messages[-2]["content"] += self.messages[-1]["content"]
+            self.messages.pop(-1)
+
         tools_schema = None
         if self.tools:
             tools_schema = [
@@ -106,12 +111,13 @@ Your user is named {self.config.get_value("username")}
             
             # Append the assistant's message to the messages list
             if assistant_message.content or assistant_message.tool_calls:
-                if len(assistant_message.tool_calls) > 0:
-                    self.messages.append({
-                        "role": "assistant",
-                        "content": assistant_message.content,
-                        "tool_calls": assistant_message.tool_calls
-                    })
+                if assistant_message.tool_calls:
+                    if len(assistant_message.tool_calls) > 0:
+                        self.messages.append({
+                            "role": "assistant",
+                            "content": assistant_message.content,
+                            "tool_calls": assistant_message.tool_calls
+                        })
 
                 else:
                     self.messages.append({

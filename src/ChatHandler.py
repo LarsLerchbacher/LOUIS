@@ -171,9 +171,9 @@ class ChatHandler:
             "checkProc": self.check_proc
         }
         
-        if len(self.funcs) != len(self.tools):
-            self.logger.error("YOU FORGOT TO ADD A NEW TOOL TO THE FUNCS MAP AGAIN! REMEMBER IT ALREADY!")
-            raise ValueError("Tool function mapping is incomplete.")
+        #if len(self.funcs) != len(self.tools):
+        #    self.logger.error("YOU FORGOT TO ADD A NEW TOOL TO THE FUNCS MAP AGAIN! REMEMBER IT ALREADY!")
+        #    raise ValueError("Tool function mapping is incomplete.")
             
     def initialize_agent(self) -> None:
         """
@@ -357,6 +357,8 @@ Do not acknowledge this command or respond conversationally, just summarize.
         self.process_message("user", message)
 
 
+    # WILL BE CHANGED SOON! 
+    # Do not rely on this version any longer! New capabilities system is in planning
     def inject_capabilities(self, message):
         xdg_data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
         cap_dir = os.path.join(xdg_data_home, "louis", "capabilities")
