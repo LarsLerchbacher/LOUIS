@@ -31,7 +31,7 @@
             </ul>
             <h3>Installation</h3>
 	    <p>
-		The best way to use LOUIS is via docker. Pull the image from dockerhub using <pre>docker image pull larslerchbacher/louis</pre> and run it with <pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis larslerchbacher/louis:latest</pre> with the configuration lying in <pre>./config/config.json</pre> and the direcotries for state and share data being created. The container will write to them, so you can access the logs from outside the container.
+		The best way to use LOUIS is via docker. Pull the image from dockerhub using <pre>docker image pull larslerchbacher/louis</pre> and run it with <pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis -p whateverPortYouLike:8000 larslerchbacher/louis:latest</pre> with the configuration lying in <pre>./config/config.json</pre> and the direcotries for state and share data being created. The container will write to them, so you can access the logs from outside the container.
             </p>
 	    <h4>Manual installation</h4>
             <ol>
@@ -55,7 +55,7 @@
             <p>If you want to use OpenWebUI to interact with LOUIS (recommend) you have to do the following:</p>
             <ol>
                 <li>Run an Open WebUI server.</li>
-                <li>Add an OpenAI provider connection pointing to the LOUIS server at port 8000.</li>
+                <li>Add an OpenAI provider connection pointing to the LOUIS server at the chosen port if using docker, else at port 8000.</li>
                 <li>Disable all OpenWebUI features like Tools, WebSearch, Memory and notes for the LOUIS model, as it can't use them.</li>
 		<li>If you want to use the voice features of OpenWebUI, you need to set up a reverse proxy on the OpenWebUI host. See the <a href="https://docs.openwebui.com/">OpenWebUI docs</a> for details</li>
                 <li>Optionally, upload the LOUIS.png picture from this repo as the models Profile picture</li>

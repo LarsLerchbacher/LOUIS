@@ -26,7 +26,7 @@ Instead of representing long-term memory as a collection of text snippets, LOUIS
 
 ## How can I use LOUIS?
 
-The best way to use LOUIS is via docker. Pull the image from dockerhub using `docker image pull larslerchbacher/louis` and run it with `docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis larslerchbacher/louis:latest` with the configuration lying in ./config and the direcotries for state and share data being created. The container will write to them, so you can access the logs from outside the container.
+The best way to use LOUIS is via docker. Pull the image from dockerhub using `docker image pull larslerchbacher/louis` and run it with `docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis -p whateverPortYouLike:8000 larslerchbacher/louis:latest` with the configuration lying in ./config and the direcotries for state and share data being created. The container will write to them, so you can access the logs from outside the container.
 
 ### Manual Installation
 
