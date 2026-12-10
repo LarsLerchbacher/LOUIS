@@ -29,6 +29,11 @@
                 We recommend you use the first option, as it provides the most features and (if the progam supports it) lets you re-read old chats.
             </p>
 
+	    <h3>Docker</h3>
+	    <p>LOUIS can be started by running the following command (or restarting the container if it already exists):
+		<pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis -p whateverPortYouLike:8000 larslerchbacher/louis:latest</pre>
+	    </p>
+
             <h3>Terminal Chat</h3>
             <p>Start a chat session with LOUIS using the terminal</p>
             <pre>python main.py chat</pre>
