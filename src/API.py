@@ -22,6 +22,7 @@ import queue
 import sqlite3
 import requests
 from openai.types.chat import ChatCompletionMessage
+from copy import deepcopy
 
 class API:
     """OpenAI-compatible API server for interacting with the AI.
@@ -59,9 +60,11 @@ class API:
     
     def _worker_loop(self):
         while True:
-            task, self.done = self._task_queue.get()
-            task()
-            self.done.set() 
+            task, done = self._task_queue.get()
+            try:
+                task()
+            finally:
+                done.set()
     
 
     def init_db(self):
@@ -123,50 +126,120 @@ class API:
             data = await request.json()
             response_queue = asyncio.Queue()
             has_user_message = True
-            self.chat.agentLLM.messages = data["messages"][0:-1]
-            user_message = data["messages"][-1]["content"]
+
+            messages = data.get("messages", [])
+            if not messages:
+                return JSONResponse(status_code=400, content={"error": "messages required"})
+
+            # Existing caller history is the agent's history. Tool result messages
+            # sent by the caller are deliberately preserved so the model can use
+            # them on the next turn of an external tool exchange.
+            self.chat.agentLLM.messages = deepcopy(messages[0:-1])
+
+            last_message = messages[-1]
+            user_message = last_message.get("content") or ""
+
+            # Tools advertised by the caller are exposed to the agent. Internal
+            # tools remain available; external ones are relayed back to the caller.
+            external_tools = data.get("tools") or []
+            self.chat.agentLLM.set_passthrough_tools(external_tools)
+
+            loop = asyncio.get_event_loop()
+
+            def relay_tool(call):
+                """Forward external tool calls into the SSE stream."""
+                loop.call_soon_threadsafe(response_queue.put_nowait, call)
+
+            self.chat.external_tool_handler = relay_tool
 
             welcome_text = f"Hello! I'm {self.config.get_value("name")}, your token-efficient AI assistant based on the LOUIS project. My source code is available under the AGPL license: https://github.com/LarsLerchbacher/LOUIS" 
             try:
-                if not welcome_text in data["messages"][1]["content"]:
+                if not welcome_text in messages[1]["content"]:
                     await response_queue.put(welcome_text)
             except IndexError:
                 await response_queue.put(welcome_text)
 
             async def process_input():
-                loop = asyncio.get_event_loop()
-                self.done = threading.Event()
+                done = threading.Event()
 
                 def task():
-                    self.chat.handle_user_input(user_message, response_queue, loop)
-                    loop.call_soon_threadsafe(response_queue.put_nowait, DONE_SENTINEL)
-                    self.done.set()
+                    try:
+                        self.chat.handle_user_input(user_message, response_queue, loop)
+                    finally:
+                        loop.call_soon_threadsafe(response_queue.put_nowait, DONE_SENTINEL)
+                        done.set()
 
-                self._task_queue.put((task, self.done))
-                await loop.run_in_executor(None, self.done.wait)
+                self._task_queue.put((task, done))
+                await loop.run_in_executor(None, done.wait)
 
             if has_user_message:
                 self.task = asyncio.create_task(process_input())
 
-            finished = False
+            def tool_call_delta(call):
+                """Convert either an OpenAI call object or a plain dict to a delta."""
+                if isinstance(call, dict):
+                    call_id = call.get("id")
+                    function = call.get("function", {})
+                    name = function.get("name")
+                    arguments = function.get("arguments", "")
+                    index = call.get("index", 0)
+                else:
+                    call_id = getattr(call, "id", None)
+                    function = getattr(call, "function", None)
+                    name = getattr(function, "name", None)
+                    arguments = getattr(function, "arguments", "") or ""
+                    index = getattr(call, "index", 0)
+                return {
+                    "index": index,
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": name, "arguments": arguments},
+                }
+
+            completion_state = {"tool_calls_seen": False}
+            completion_id = "chatcmpl-123"
             async def generate():
                 while True:
                     chunk = await response_queue.get()
                     if isinstance(chunk, ChatCompletionMessage):
                         chunk = chunk.content
+
                     if chunk is DONE_SENTINEL:
+                        yield f"data: {json.dumps({
+                            'id': completion_id,
+                            'object': 'chat.completion.chunk',
+                            'created': datetime.now().timestamp(),
+                            'model': self.config.get_value('name'),
+                            'choices': [{
+                                'index': 0,
+                                'delta': {},
+                                'finish_reason': 'tool_calls' if completion_state['tool_calls_seen'] else 'stop'
+                            }]
+                        })}\n\n"
                         yield "data: [DONE]\n\n"
                         break
-                        
+
+                    delta = {}
+                    finish_reason = None
+                    if hasattr(chunk, "function") and hasattr(chunk, "id"):
+                        # OpenAI tool_calls chunk emitted by the agent.
+                        completion_state["tool_calls_seen"] = True
+                        delta = {"tool_calls": [tool_call_delta(chunk)]}
+                    elif isinstance(chunk, dict) and "function" in chunk:
+                        completion_state["tool_calls_seen"] = True
+                        delta = {"tool_calls": [tool_call_delta(chunk)]}
+                    else:
+                        delta = {"content": chunk + "\n\n" if type(chunk) != object else ""}
+
                     yield f"data: {json.dumps({
-                        'id': 'chatcmpl-123',
+                        'id': completion_id,
                         'object': 'chat.completion.chunk',
                         'created': datetime.now().timestamp(),
                         'model': self.config.get_value('name'),
                         'choices': [{
                             'index': 0,
-                            'delta': {'content': chunk + "\n\n" if type(chunk) != object else ""},
-                            'finish_reason': None
+                            'delta': delta,
+                            'finish_reason': finish_reason
                         }]
                     })}\n\n"
                 

@@ -42,6 +42,8 @@ class ChatHandler:
         self.funcs = {}
         self.running_process = None
         self.response = ""
+        self.external_tool_handler = None
+        self.external_tool_results = {}
         
     def initialize(self) -> None:
         """
@@ -411,6 +413,19 @@ Do not acknowledge this command or respond conversationally, just summarize.
                     tool_calls = response.choices[0].message.tool_calls
                     for call in tool_calls:
                         self.session_logger.tool("Tool call: " + repr(call.function))
+
+                        if not self.agentLLM.is_internal_tool(call.function.name):
+                            # External tools are owned by the API caller. Emit the call
+                            # and let the caller supply the result in a later request.
+                            self.session_logger.tool(
+                                "Relaying external tool: " + str(call.function.name))
+                            if self.external_tool_handler:
+                                self.external_tool_handler(call)
+                            # End this turn; the caller must supply the result as a
+                            # tool message in a subsequent request.
+                            self.askUser = True
+                            continue
+
                         try:
                             tool_response = self.funcs[call.function.name](**json.loads(call.function.arguments))
                         except KeyError:

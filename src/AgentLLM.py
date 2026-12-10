@@ -22,14 +22,15 @@ class AgentLLM():
     """
 
 
-    def __init__(self, model: str, config: Config, tools, state):
+    def __init__(self, model: str, config: Config, tools, state, passthrough_tools=None):
         """Initialize the AgentLLM with a model, configuration, and tools.
         
         Args:
             model (str): The model to use for generating responses.
             config (Config): The configuration object for the application.
-            tools (list): A list of tools available for the agent to use.
+            tools (list): A list of internal tools available for the agent to use.
             state (State): The state object for managing state data.
+            passthrough_tools (list): External tools relayed from an API caller.
         """
         self.model = model
         self.config = config
@@ -63,12 +64,33 @@ You should adapt the following persona:
 Your user is named {self.config.get_value("username")}
 """
         self.messages = [{"role": "system", "content": self.prompt}]
-        self.tools = tools
+        self.internal_tools = list(tools or [])
+        # Internal definitions take precedence on name collisions.
+        self.internal_tool_names = {
+            tool["function"]["name"] for tool in self.internal_tools
+        }
+        self.passthrough_tools = [
+            tool for tool in (passthrough_tools or [])
+            if tool.get("function", {}).get("name") not in self.internal_tool_names
+        ]
+        self.tools = self.internal_tools + self.passthrough_tools
         base_url = self.config.get_value("base_url")
         self.client = OpenAI(api_key=self.config.get_value("api_key"), base_url=base_url)
         self.summary = self.state.get_value("last_summary") or ""
         self.last_message = datetime.fromisoformat("1970-01-01T00:00:00")
         self.delay = int(self.config.get_value("request_delay_ms")) / 100
+
+    def set_passthrough_tools(self, tools) -> None:
+        """Replace external tools for the next request. Internal tools remain available."""
+        self.passthrough_tools = [
+            tool for tool in (tools or [])
+            if tool.get("function", {}).get("name") not in self.internal_tool_names
+        ]
+        self.tools = self.internal_tools + self.passthrough_tools
+
+    def is_internal_tool(self, name: str) -> bool:
+        """True when the tool is handled directly by LOUIS."""
+        return name in self.internal_tool_names
 
     def send(self):
         """Process all messages from the current session and return the text response."""
@@ -86,15 +108,11 @@ Your user is named {self.config.get_value("username")}
 
         tools_schema = None
         if self.tools:
+            # Preserve tool definitions exactly as supplied by the caller. Rebuilding
+            # them from three fields drops useful metadata (strict, nullable, etc.).
             tools_schema = [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool["function"]["name"],
-                        "description": tool["function"]["description"],
-                        "parameters": tool["function"]["parameters"],
-                    },
-                }
+                tool if tool.get("type") == "function" else
+                {"type": "function", "function": tool["function"]}
                 for tool in self.tools
             ]
 
