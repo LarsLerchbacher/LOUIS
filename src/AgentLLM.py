@@ -168,4 +168,4 @@ Your user is named {self.config.get_value("username")}
         self.messages = [{"role": "system", "content": prompt}]
         
         if summary:
-            self.messages.append({"role": "assistant", "content": "What happened before: " + self.summary})
+            self.messagcheck_proces.append({"role": "assistant", "content": "What happened before: " + self.summary})

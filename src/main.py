@@ -28,7 +28,6 @@ from InputLLM import InputLLM
 from Graph import Graph 
 from Node import Node
 from Relation import Relation
-from TUI import TUI
 from API import API
 from State import State
 from cron import CronManager
@@ -261,7 +260,6 @@ if __name__ == "__main__":
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
     subparsers.required = True
     
-    chat_parser = subparsers.add_parser("chat", help="Start a TUI chat with a LOUIS based model")
     api_parser = subparsers.add_parser("api", help="Start the OpenAI-compatible API server")
 
     graph_parser = subparsers.add_parser("graph", help="Interact with the agents memory manually")
@@ -345,9 +343,6 @@ if __name__ == "__main__":
     
     try:
         match args.command:
-            case "chat":
-                run_tui()
-            
             case "api":
                 run_api()
                 
@@ -399,15 +394,7 @@ if __name__ == "__main__":
     except (KeyboardInterrupt, asyncio.exceptions.CancelledError) as e:
         print("\nCtrl + C detected. Shutting down immediately...")
         
-        # Forcefully terminate the TUI and API threads
-        if 'tui' in globals() and tui:
-            tui.stop_event.set()
-            if hasattr(tui, 'task') and tui.task:
-                tui.task.cancel()
-            if hasattr(tui, 'chat_thread') and tui.chat_thread:
-                # Do not join the thread to avoid waiting
-                pass
-        
+        # Forcefully terminate the API threads
         if 'api' in globals() and api:
             api.done.set()
             if hasattr(api, 'task') and api.task:

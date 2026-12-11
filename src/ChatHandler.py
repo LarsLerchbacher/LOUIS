@@ -5,8 +5,10 @@
 	
 	You should have received a copy of the GNU Affero General Public License along with LOUIS. If not, see <https://www.gnu.org/licenses/>.
 """
- 
+
+from AgentLLM import AgentLLM
 import json
+import importlib
 from typing import Dict, List, Any, Callable, Optional
 from Graph import Graph
 import subprocess
@@ -65,7 +67,7 @@ class ChatHandler:
         """
         Define the tools available for the chat session.
         """
-        self.tools = [
+        self.base_tools = [
             {
                 "type": "function",
                 "function": {
@@ -157,8 +159,47 @@ class ChatHandler:
                         "additionalProperties": False
                     }
                 }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "listTools",
+                    "description": "list all third party tools available",
+                    "parameters": {
+                        "properties": {
+                        }
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "unloadTool",
+                    "description": "unload a third party tool from the toolset to save context",
+                    "parameters": {
+                        "properties": {
+                            "tool": {"type": "string"},
+                        },
+                        "required": ["tool"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "loadTool",
+                    "description": "insert a third party tool into the toolset",
+                    "parameters": {
+                        "properties": {
+                            "tool": {"type": "string"},
+                        },
+                        "required": ["tool"]
+                    }
+                }
             }
         ]
+
+        self.tools = self.base_tools
         
     def setup_functions(self) -> None:
         """
@@ -170,18 +211,16 @@ class ChatHandler:
             "mem_write": self.memory_write,
             "mem_del": self.memory_delete,
             "exec": self.exec_shell,
-            "checkProc": self.check_proc
+            "checkProc": self.check_proc,
+            "listTools": self.list_tools,
+            "loadTool": self.load_tool,
+            "unloadTool": self.unload_tool
         }
         
-        #if len(self.funcs) != len(self.tools):
-        #    self.logger.error("YOU FORGOT TO ADD A NEW TOOL TO THE FUNCS MAP AGAIN! REMEMBER IT ALREADY!")
-        #    raise ValueError("Tool function mapping is incomplete.")
-            
     def initialize_agent(self) -> None:
         """
         Initialize the agent LLM with the configured model and tools.
         """
-        from AgentLLM import AgentLLM  # Assuming this is imported from a module
         self.agentLLM = AgentLLM(self.config.get_value("chat-model"), self.config, self.tools, self.state)
         self.logger.info(f"System prompt: {self.agentLLM.prompt}")
         
@@ -295,7 +334,76 @@ class ChatHandler:
             else:
                 return "Process is still running. Use this tool again later to check its status. Wait at least 20s before retrying."
         except Exception as e:
+            self.logger.error(e)
             return traceback.format_exc()
+
+    def load_tool(self, tool: str) -> str:
+        xdg_data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        cap_dir = os.path.join(xdg_data_home, "louis", "capabilities")
+        os.makedirs(cap_dir, exist_ok=True)
+
+        for row in os.walk(cap_dir):
+            dirpath = row[0]
+            filenames = row[2]
+            for filename in filenames:
+                if filename.endswith(".json"):
+                    with open(os.path.join(dirpath, filename)) as file: 
+                        print(os.path.join(dirpath, filename))
+                        data = json.load(file).get("tools", [])
+                elif filename.endswith(".py") != filename:
+                    with open(os.path.join(dirpath, filename)) as file:
+                        code = compile(file.read(), os.path.join(dirpath, filename), 'exec')
+                        exec(code)
+                    ext = globals[filename.removesuffix(".py")]
+                    self.funcs = merge(self.funcs, ext.FUNCS)
+                    
+
+            try:
+                for i, t in enumerate(data):
+                    if t["function"]["name"] == tool:
+                        self.tools.append(t)
+                        return f"Loaded {tool}"
+            except Exception as e:
+                self.logger.error(e)
+                return f"Unabel to load tool: {e}"
+
+    def unload_tool(self, tool: str) -> str:
+        for t in self.base_tools:
+            if t["function"]["name"] == tool:
+                return "Cannot unload system tool!"
+
+        try:
+            for i, t in enumerate(self.tools):
+                if t["function"]["name"] == tool:
+                    self.tools.pop(i)
+                    return f"Unloaded {tool}"
+        except Exception as e:
+            return f"Unabel to unload tool: {e}"
+
+
+
+    def list_tools(self) -> None:
+        names = []
+        xdg_data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        cap_dir = os.path.join(xdg_data_home, "louis", "capabilities")
+        os.makedirs(cap_dir, exist_ok=True)
+
+        try:
+            for row in os.walk(cap_dir):
+                dirpath = row[0]
+                filenames = row[2]
+                for filename in filenames:
+                    if filename.endswith(".json"):
+                        with open(os.path.join(dirpath, filename)) as file: 
+                            print(os.path.join(dirpath, filename))
+                            data = json.load(file).get("tools", [])
+        except Exception as e:
+            self.logger.error(e)
+
+        for tool in data:
+            names.append(tool["function"]["name"])
+
+        return f"Available tools: {", ".join(names)}"
 
     def summarize(self) -> None:
         """
@@ -353,27 +461,8 @@ Do not acknowledge this command or respond conversationally, just summarize.
             self.agentLLM.messages.append({"role": "system", "content": self.agentLLM.prompt})
 
 
-        self.inject_capabilities(message)
-        
         self.askUser = False
         self.process_message("user", message)
-
-
-    # WILL BE CHANGED SOON! 
-    # Do not rely on this version any longer! New capabilities system is in planning
-    def inject_capabilities(self, message):
-        xdg_data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-        cap_dir = os.path.join(xdg_data_home, "louis", "capabilities")
-        os.makedirs(cap_dir, exist_ok=True)
-
-        for row in os.walk(cap_dir):
-            dirpath = row[0]
-            filenames = row[2]
-            for filename in filenames:
-                if str(filename).removesuffix(".md").lower() in message.lower():
-                    self.logger.info(f"Injecting {filename}")
-                    with open(os.path.join(dirpath, filename), mode="r") as file:
-                        self.agentLLM.messages[-1]["content"] += "Auto injection of relevant capabilities: \n" + file.read()
 
             
     def process_message(self, sender: str = "user", message: str = "") -> Any:

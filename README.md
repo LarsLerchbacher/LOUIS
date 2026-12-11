@@ -34,10 +34,7 @@ You can download it, create a python virtual environment and install the require
 Edit the default config.json file, add your own API key (the included one is invalid, if you're wondering, uploaded it by mistake), set your name, the name of the AI and adjust its personality prompt.
 
 ### Quick start with terminal chat
-Then just run `python main.py chat` to start chatting with your own agent from your terminal. The terminal chat has a /reset command, which summarizes the current session and starts a new one.
-The summary is added to its system prompt, so it knows what happened in the last session.
-There is also /new, which starts a clean new session. 
-To exit it, enter /exit<br>
+The terminal chat has been removed, as it got partially broken by previous updates. It serves no further purpose, as all functionality is available via the API.
 
 
 ### Intended use
@@ -49,7 +46,7 @@ The LOUIS CLI also has support for manual memory interactions, to view or edit t
 
 `python main.py graph show` opens the graph view in the browser (is updated every write, just reload the page)<br>
 `python main.py graph query` Queries the memory for a term. You will get exactly what LOUIS sees too, when querying his memory.<br>
-`python main.py graph write` Writes a fact to memory. State the fact in VERY simple language. The extractor LLM easily misinterprets stuff, so try to stick to one fact per sentence. Facts should be rephrasable to the form: `subj --- relation --> object`. This is what the graph stores internally.
+`python main.py graph write` Writes a fact to memory. State the fact in VERY simple language. The extractor LLM easily misinterprets stuff (especially if the sentece is more complex than the following form), so try to stick to one fact per sentence. Facts should be rephrasable to the form: `subj --- relation --> object`. This is what the graph stores internally.
 
 
 ## What makes LOUIS special
@@ -71,19 +68,46 @@ The interaction loop itself is relatively straightforward. What is more unusual 
 - mem_delete: Delete wrong/old nodes and relations for memory
 - exec: Execute a shell command. Commands that take longer than 30 seconds are executed in the background. Only one command can be run at a time, but the agent can choose to overwrite the current task with a new one, in case it runs a non-terminating command.
 - checkProc: Get the output of the last exec command
+- listTools: get all tools defined in capabilities
+- loadTool: load a capability tool into the toolset
+- unloadTool: remove a capability tool from the toolset
 
 
 ## Capabilities
 
 LOUIS uses a different approach than OpenClaw, when it comes to adding features.
 
-We have 'capabilities', which are markdown files, just like Skills in OpenClaw, containing usage information about different user- or system specific tools and workflows.
-The agent is instructed to look through the available capabilities before guessing how to execute an action.
+We have 'capabilities', which consist of two files each, a json file defining tools and a python file containing the tool's functionality and a function map. The agent can list, load and unload tools as required, so no unneeded tools stay in the toolset and increase the cost per turn.
 
-Capabilities are **markdown files on disk** and **are only injected into context**, when the user's message contains their name. The agent can also read them freely to find
-the correct tool. e.g. `spotify.md` gets injected when the prompt contains `spotify`.
+The json files contain an array called "tools" where you can put your new tools in the OpenAI format:
+```json
+{
+	"tools": [
+		{
+			"type": "function",
+			"function": {
+				"name": "getTime",
+				"description": "Get the current system time",
+				"parameters": {}
+			}
+		}
+	]
+}
+```
 
-This is the major difference to OpenClaw, which exposes all available skills and tools every turn, regardless of the task. Our approach reduces token cost **immensely**.
+The python file contains the matching functions and at the bottom the FUNCS map, which tells LOUIS which function to execute when the corresponding tool gets called.
+```python
+import time
+
+def getTime() -> str:
+    return time.localtime(time.time())
+
+FUNCS = {
+        "getTime": getTime
+}
+```
+
+This is the major difference to OpenClaw, which exposes all available skills and tools every turn, regardless of the task. Our approach reduces token usage **immensely**.
 
 
 ## History
