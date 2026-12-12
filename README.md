@@ -10,6 +10,8 @@ L.O.U.I.S
 ╚══════╝╚═╝ ╚═════╝ ╚═╝ ╚═════╝ ╚═╝╚═╝╚═╝╚══════╝╚═╝
     Lars Optimized Useful Intelligent System
 ```
+> [!INFO]
+> I am very sorry for the problems in recent updates. I think that I have fixed most remaining issues now. Thank you for your patience!
 
 > [!WARNING]  
 > LOUIS is an experimental personal project and is currently under active development. Some features may be unstable.
