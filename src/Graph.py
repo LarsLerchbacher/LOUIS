@@ -66,7 +66,6 @@ class Graph(metaclass=Singleton):
 
 
         self.setup_db()
-        #self.ensure_nodes()
         self.decay_relations()
         self.reduce_activation()
     
@@ -670,7 +669,7 @@ class Graph(metaclass=Singleton):
             - name: the name of the relation (eg, is_a, teaches, etc)
             - obj: the obj of the relation
         """
-        with db_session() as cursor:
+        with self.db_session() as cursor:
             cursor.execute("DELETE FROM relations WHERE subj == ? AND name == ? AND obj == ?;", (subj, rel, obj))
 
 
@@ -680,6 +679,21 @@ class Graph(metaclass=Singleton):
         Parameters:
             - name: the name of the node to delete
         """
-        with db_session() as cursor:
+        with self.db_session() as cursor:
             cursor.execute("DELETE FROM nodes WHERE name == ?;", (name,))
             cursor.execute("DELETE FROM relations WHERE subj == ? OR obj == ?;", (name, name))
+
+    def does_node_exist(self, node):
+        """
+        Checks if a node exists in the graph
+        Parameters:
+            - node: the name of the node to search for
+        Returns:
+            - True if found, False otherwise
+        """
+
+        with self.db_session() as cursor:
+            return cursor.execute("SELECT * FROM nodes WHERE name LIKE ?;", (node,)).fetchall()
+
+        return False
+
