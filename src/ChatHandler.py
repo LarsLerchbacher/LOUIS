@@ -227,7 +227,7 @@ class ChatHandler:
         self.agentLLM = AgentLLM(self.config.get_value("chat-model"), self.config, self.tools, self.state)
         self.logger.info(f"System prompt: {self.agentLLM.prompt}")
         
-    def send_message(self, content: str, waitForUser: bool = False) -> str:
+    def send_message(self, content: str, isFinal: bool = False) -> str:
         """
         Send a message to the user.
         
@@ -238,7 +238,7 @@ class ChatHandler:
         Returns:
             str: A confirmation message.
         """
-        self.askUser = waitForUser
+        self.askUser = isFinal 
         self.session_logger.assistant(content)
         self.response = content
         
