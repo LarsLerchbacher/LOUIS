@@ -10,7 +10,7 @@ L.O.U.I.S
 ╚══════╝╚═╝ ╚═════╝ ╚═╝ ╚═════╝ ╚═╝╚═╝╚═╝╚══════╝╚═╝
     Lars Optimized Useful Intelligent System
 ```
-> [!INFO]
+> [!NOTE]
 > I am very sorry for the problems in recent updates. I think that I have fixed most remaining issues now. Thank you for your patience!
 
 > [!WARNING]  
