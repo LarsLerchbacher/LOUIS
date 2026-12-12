@@ -116,6 +116,7 @@ Your answer should not be encased in a markdown syntax block!
             model=self.model,
             messages=self.messages,
             temperature=0.0,
+            reasoning_effort="none",
         )
 
         # Extract the assistant's message

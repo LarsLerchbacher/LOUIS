@@ -118,11 +118,6 @@ Your user is named {self.config.get_value("username")}
             pos += 1
 
         self.messages = newMsgs.copy()
-        print(self.tools)
-
-        #if self.messages[-1]["role"] == "user" and self.messages[-2]["role"] == "user":
-        #    self.messages[-2]["content"] += self.messages[-1]["content"]
-        #    self.messages.pop(-1)
 
         tools_schema = None
         if self.tools:
@@ -139,6 +134,7 @@ Your user is named {self.config.get_value("username")}
                 model=self.model,
                 messages=self.messages,
                 tools=tools_schema,
+                reasoning_effort="none",
                 temperature=float(self.config.get_value("temperature") or 1.0),
             )
             
