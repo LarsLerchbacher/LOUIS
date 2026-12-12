@@ -102,9 +102,27 @@ Your user is named {self.config.get_value("username")}
         self.last_message = now
 
         # Merge two user messages into one
-        if self.messages[-1]["role"] == "user" and self.messages[-2]["role"] == "user":
-            self.messages[-2]["content"] += self.messages[-1]["content"]
-            self.messages.pop(-1)
+        newMsgs = self.messages.copy()
+        pos = 0
+        wasCombined = False
+        for i in range(0, len(newMsgs) - 1):
+            if wasCombined:
+                wasCombined = False
+                continue
+
+            if self.messages[i]["role"] == "user" and self.messages[i+1]["role"] == "user":
+                newMsgs[pos] = self.messages[i]
+                newMsgs[pos]["content"] += self.messages[i+1]["content"]
+                wasCombined = True
+
+            pos += 1
+
+        self.messages = newMsgs.copy()
+        print(self.tools)
+
+        #if self.messages[-1]["role"] == "user" and self.messages[-2]["role"] == "user":
+        #    self.messages[-2]["content"] += self.messages[-1]["content"]
+        #    self.messages.pop(-1)
 
         tools_schema = None
         if self.tools:
@@ -121,7 +139,7 @@ Your user is named {self.config.get_value("username")}
                 model=self.model,
                 messages=self.messages,
                 tools=tools_schema,
-                temperature=int(self.config.get_value("temperature") or 1.0),
+                temperature=float(self.config.get_value("temperature") or 1.0),
             )
             
             # Extract the assistant's message

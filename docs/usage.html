@@ -31,7 +31,7 @@
 
 	    <h3>Docker</h3>
 	    <p>LOUIS can be started by running the following command (or restarting the container if it already exists):
-		<pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis -p whateverPortYouLike:8000 larslerchbacher/louis:latest</pre>
+		<pre>docker run -v ./config:/root/.config/louis -v ./share:/root/.local/share/luis -v ./state:/root/.local/state/louis -p whateverPortYouLike:8000 --name louis -d larslerchbacher/louis:latest</pre>
 	    </p>
 
             <h3>Terminal Chat</h3>

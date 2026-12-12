@@ -77,12 +77,12 @@ class ChatHandler:
                         "type": "object",
                         "properties": {
                             "content": {"type": "string"},
-                            "waitForUser": {
+                            "isFinal": {
                                 "type": "boolean",
-                                "description": "Should the user need to answer to this message? Set to False for status updates or other messages between task."
+                                "description": "Is this the final response for this run? Answer with false if any other tools need to be called or further messages send before it's the users turn."
                             }
                         },
-                        "required": ["content", "waitForUser"]
+                        "required": ["content", "isFinal"]
                     }
                 }
             },
@@ -166,8 +166,9 @@ class ChatHandler:
                     "name": "listTools",
                     "description": "list all third party tools available",
                     "parameters": {
-                        "properties": {
-                        }
+                        'type': 'object',
+                        'properties': {},
+                        'required': [],
                     }
                 }
             },
@@ -177,6 +178,7 @@ class ChatHandler:
                     "name": "unloadTool",
                     "description": "unload a third party tool from the toolset to save context",
                     "parameters": {
+                        'type': 'object',
                         "properties": {
                             "tool": {"type": "string"},
                         },
@@ -190,6 +192,7 @@ class ChatHandler:
                     "name": "loadTool",
                     "description": "insert a third party tool into the toolset",
                     "parameters": {
+                        'type': 'object',
                         "properties": {
                             "tool": {"type": "string"},
                         },
