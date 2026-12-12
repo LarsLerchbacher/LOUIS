@@ -400,11 +400,13 @@ class ChatHandler:
                         with open(os.path.join(dirpath, filename)) as file: 
                             print(os.path.join(dirpath, filename))
                             data = json.load(file).get("tools", [])
+
+            for tool in data:
+                names.append(tool["function"]["name"])
+
         except Exception as e:
             self.logger.error(e)
 
-        for tool in data:
-            names.append(tool["function"]["name"])
 
         return f"Available tools: {", ".join(names)}"
 
