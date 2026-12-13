@@ -73,7 +73,7 @@ Your user is named {self.config.get_value("username")}
             tool for tool in (passthrough_tools or [])
             if tool.get("function", {}).get("name") not in self.internal_tool_names
         ]
-        self.tools = self.internal_tools + self.passthrough_tools
+        self.tools = self.internal_tools
         base_url = self.config.get_value("base_url")
         self.client = OpenAI(api_key=self.config.get_value("api_key"), base_url=base_url)
         self.summary = self.state.get_value("last_summary") or ""
@@ -86,7 +86,6 @@ Your user is named {self.config.get_value("username")}
             tool for tool in (tools or [])
             if tool.get("function", {}).get("name") not in self.internal_tool_names
         ]
-        self.tools = self.internal_tools + self.passthrough_tools
 
     def is_internal_tool(self, name: str) -> bool:
         """True when the tool is handled directly by LOUIS."""
@@ -134,7 +133,7 @@ Your user is named {self.config.get_value("username")}
                 model=self.model,
                 messages=self.messages,
                 tools=tools_schema,
-                reasoning_effort="none",
+                reasoning_effort=self.config.get_value("reasoning_effort_chat") or "low",
                 temperature=float(self.config.get_value("temperature") or 1.0),
             )
             

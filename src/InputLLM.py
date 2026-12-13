@@ -15,13 +15,22 @@ class InputLLM():
     lemmatize verbs, and output JSON suitable for Model.parseJSON().
     """
 
-    def __init__(self, model: str, api_key: str, base_url: str):
+    def __init__(self, model: str, api_key: str, base_url: str, config=None):
+        """Initialize the InputLLM with a model and API key.
+
+        Args:
+            model (str): The model to use for parsing.
+            api_key (str): The API key for the Mistral client.
+            config (Config | None): Optional Config instance used to resolve
+                reasoning_effort_graph. Defaults to None.
+        """
         """Initialize the InputLLM with a model and API key.
         
         Args:
             model (str): The model to use for parsing.
             api_key (str): The API key for the Mistral client.
         """
+        self.config = config
         self.model = model
         self.prompt = """
 You are a graph extraction system.
@@ -116,7 +125,7 @@ Your answer should not be encased in a markdown syntax block!
             model=self.model,
             messages=self.messages,
             temperature=0.0,
-            reasoning_effort="none",
+            reasoning_effort=(self.config.get_value("reasoning_effort_graph") if self.config is not None else None) or "low",
         )
 
         # Extract the assistant's message

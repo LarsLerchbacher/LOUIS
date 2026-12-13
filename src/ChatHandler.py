@@ -345,30 +345,30 @@ class ChatHandler:
         cap_dir = os.path.join(xdg_data_home, "louis", "capabilities")
         os.makedirs(cap_dir, exist_ok=True)
 
-        for row in os.walk(cap_dir):
-            dirpath = row[0]
-            filenames = row[2]
-            for filename in filenames:
-                if filename.endswith(".json"):
-                    with open(os.path.join(dirpath, filename)) as file: 
-                        print(os.path.join(dirpath, filename))
-                        data = json.load(file).get("tools", [])
-                elif filename.endswith(".py") != filename:
-                    with open(os.path.join(dirpath, filename)) as file:
-                        code = compile(file.read(), os.path.join(dirpath, filename), 'exec')
-                        exec(code)
-                    ext = globals[filename.removesuffix(".py")]
-                    self.funcs = merge(self.funcs, ext.FUNCS)
-                    
+        try:
+            data = self.agentLLM.passthrough_tools
+            for row in os.walk(cap_dir):
+                dirpath = row[0]
+                filenames = row[2]
+                for filename in filenames:
+                    if filename.endswith(".json"):
+                        with open(os.path.join(dirpath, filename)) as file: 
+                            print(os.path.join(dirpath, filename))
+                            data = merge(data, json.load(file).get("tools", []))
+                    elif filename.endswith(".py") != filename:
+                        with open(os.path.join(dirpath, filename)) as file:
+                            code = compile(file.read(), os.path.join(dirpath, filename), 'exec')
+                            exec(code)
+                        ext = globals[filename.removesuffix(".py")]
+                        self.funcs = merge(self.funcs, ext.FUNCS)
 
-            try:
-                for i, t in enumerate(data):
-                    if t["function"]["name"] == tool:
-                        self.tools.append(t)
-                        return f"Loaded {tool}"
-            except Exception as e:
-                self.logger.error(e)
-                return f"Unabel to load tool: {e}"
+            for i, t in enumerate(data):
+                if t["function"]["name"] == tool:
+                    self.tools.append(t)
+                    return f"Loaded {tool}"
+        except Exception as e:
+            self.logger.error(e)
+            return f"Unabel to load tool: {e}"
 
     def unload_tool(self, tool: str) -> str:
         for t in self.base_tools:
@@ -392,6 +392,7 @@ class ChatHandler:
         os.makedirs(cap_dir, exist_ok=True)
 
         try:
+            data = self.agentLLM.passthrough_tools
             for row in os.walk(cap_dir):
                 dirpath = row[0]
                 filenames = row[2]
@@ -399,7 +400,7 @@ class ChatHandler:
                     if filename.endswith(".json"):
                         with open(os.path.join(dirpath, filename)) as file: 
                             print(os.path.join(dirpath, filename))
-                            data = json.load(file).get("tools", [])
+                            data = merge(data, json.load(file).get("tools", []))
 
             for tool in data:
                 names.append(tool["function"]["name"])
