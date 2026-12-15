@@ -39,7 +39,7 @@ Your task is to convert a sentence into a complete set of directed triples.
 
 INPUT:
 
-* One sentence (original text)
+* Multiple sentences (original text)
 * A set of lemmatized tokens from the sentence
 
 OUTPUT:
@@ -48,7 +48,7 @@ OUTPUT:
 
 RULES:
 
-1. All elements (subject, relation, object) MUST come from the provided token set.
+1. All elements (subject, relation, object) MUST come from the provided token set. Do not split individual words into tokens, if they appear together (eg. paths, firstname surname, "louis code", etc.)
 
 2. Tokens may function as nouns, verbs, adjectives, or relations.
 
