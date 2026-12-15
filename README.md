@@ -19,6 +19,8 @@ L.O.U.I.S
 > [!CAUTION]
 > THIS PROJECT TRADES CONTROL OVER THE AIs ACTIONS FOR AN INDEPENDENT AGENT! In light of recent evens, it may be wise to only run this agent in a sandboxed environment such as a container with limited file access and never let it touch critical files and infrastructure by using external safeguards.
 
+LOUIS is also available on [DockerHub](https://hub.docker.com/r/larslerchbacher/louis).
+
 ## What is LOUIS
 LOUIS is an experimental AI agent and API built around a custom long-term memory system based on a semantic network and spreading activation. It is primarily designed to be used as an OpenAI compatible endpoint provider (like a custom model), with an additional CLI for direct interaction.
 
