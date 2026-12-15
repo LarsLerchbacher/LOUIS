@@ -354,13 +354,13 @@ class ChatHandler:
                     if filename.endswith(".json"):
                         with open(os.path.join(dirpath, filename)) as file: 
                             print(os.path.join(dirpath, filename))
-                            data = merge(data, json.load(file).get("tools", []))
+                            data.extend(json.load(file).get("tools", []))
                     elif filename.endswith(".py") != filename:
                         with open(os.path.join(dirpath, filename)) as file:
                             code = compile(file.read(), os.path.join(dirpath, filename), 'exec')
                             exec(code)
                         ext = globals[filename.removesuffix(".py")]
-                        self.funcs = merge(self.funcs, ext.FUNCS)
+                        self.funcs.extend(ext.FUNCS)
 
             for i, t in enumerate(data):
                 if t["function"]["name"] == tool:
@@ -400,7 +400,7 @@ class ChatHandler:
                     if filename.endswith(".json"):
                         with open(os.path.join(dirpath, filename)) as file: 
                             print(os.path.join(dirpath, filename))
-                            data = merge(data, json.load(file).get("tools", []))
+                            data.extend(json.load(file).get("tools", []))
 
             for tool in data:
                 names.append(tool["function"]["name"])
