@@ -31,6 +31,7 @@ from Relation import Relation
 from API import API
 from State import State
 from cron import CronManager
+from migrate_graph import migrate as migrate_graph
 
 global graph, input_llm, logger, config, agentLLM, waitForUser, running_process, tui, api, state
 running_process = None
@@ -131,12 +132,12 @@ def delete(mode: str, subj: str, relation: str = None, obj: str = None) -> None:
                     print("There is not relation between these two nodes!")
                     return
                 
-                rel = cursor.execute("SELECT id FROM relations WHERE subj == ? AND name == ? AND obj == ?;", (subj, relation, obj)).fetchall()
+                rel = cursor.execute("SELECT id FROM relations WHERE subj == ? AND type == ? AND obj == ?;", (subj, relation, obj)).fetchall()
                 if not rel:
                     print("This relation does not exist!")
                     return
                 else:
-                    cursor.execute("DELETE FROM relations WHERE subj == ? AND name == ? AND obj == ?;", (subj, relation, obj))
+                    cursor.execute("DELETE FROM relations WHERE subj == ? AND type == ? AND obj == ?;", (subj, relation, obj))
                     print("Sucessfully deleted relation.")
     
     except Exception as e:
@@ -281,6 +282,10 @@ if __name__ == "__main__":
     delete_relation_parser.add_argument("relation")
     delete_relation_parser.add_argument("obj")
     show_parser = graph_subparsers.add_parser("show", help="Show the memory of the agent as a graph in your webbrowser")
+    migrate_parser = graph_subparsers.add_parser("migrate", help="Migrate the graph database to the v2 schema")
+    migrate_group = migrate_parser.add_mutually_exclusive_group(required=True)
+    migrate_group.add_argument("--dry-run", action="store_true", help="Create a backup and print migration counts")
+    migrate_group.add_argument("--execute", action="store_true", help="Apply the migration after review")
     
     cron_parser = subparsers.add_parser("cron", help="Manage automated prompts using OpenWebUI's automations API")
     cron_subparser = cron_parser.add_subparsers(dest="cron_command", metavar="CRON_COMMAND")
@@ -338,8 +343,10 @@ if __name__ == "__main__":
     cleanup_old_files(log_dir)
     cleanup_old_files(session_dir)
     
-    graph = Graph(config.get_value("name"), logger, config)
-    
+    graph = None
+    if not (args.command == "graph" and args.graph_command == "migrate"):
+        graph = Graph(config.get_value("name"), logger, config)
+
     try:
         match args.command:
             case "api":
@@ -356,6 +363,8 @@ if __name__ == "__main__":
                             delete("node", args.node)
                         else:
                             delete("relation", args.subj, args.relation, args.obj)
+                    case "migrate":
+                        migrate_graph(execute=args.execute)
                     case "show":
                         graph.generate_graph_view()
 
