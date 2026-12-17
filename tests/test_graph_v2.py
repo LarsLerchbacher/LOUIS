@@ -233,6 +233,58 @@ class GraphBehaviourTests(unittest.TestCase):
         self.graph.strengthen_relation(source, negated, 0, 0, [], {"a", "b"})
         self.assertEqual(target.get_activation(), 0.2)
 
+    def test_query_resets_activation_before_retrieval(self):
+        self.graph.add_relation("ada", "is_a", "engineer")
+        self.graph.add_relation("bruce", "is_a", "chef")
+        self.graph.get_node("bruce").set_activation(0.95)
+        self.graph.save_node("bruce")
+
+        with patch.object(self.graph, "parse_nodes", return_value=["ada"]):
+            self.graph.query("who is ada", "WHO")
+
+        self.assertGreaterEqual(self.graph.get_node("ada").get_activation(), 0.5)
+        self.assertLess(self.graph.get_node("bruce").get_activation(), 0.5)
+
+    def test_query_respects_multiple_detected_nodes(self):
+        self.graph.add_relation("ada", "relates_to", "bruce")
+        with patch.object(self.graph, "parse_nodes", return_value=["ada", "bruce"]):
+            self.graph.query("ada and bruce", "RELATE")
+
+        self.assertGreaterEqual(self.graph.get_node("bruce").get_activation(), 0.5)
+        context = self.graph.generate_context()
+        self.assertIn("ada", context)
+        self.assertIn("bruce", context)
+
+    def test_delete_relation_removes_edge_and_reports_result(self):
+        self.graph.add_relation("jan", "is_a", "noah", value_spec="friend of")
+        self.assertTrue(self.graph.delete_relation("jan", "is_a", "noah"))
+        self.assertEqual(self.graph.get_direct_relations(self.graph.get_node("jan")), [])
+        self.assertFalse(self.graph.delete_relation("jan", "is_a", "noah"))
+
+    def test_delete_isolated_node_reports_success(self):
+        self.graph.add_node("lonely")
+        self.assertTrue(self.graph.delete_node("lonely"))
+        self.assertFalse(self.graph.does_node_exist("lonely"))
+
+    def test_delete_node_removes_node_and_edges(self):
+        self.graph.add_relation("jan", "is_a", "noah")
+        self.graph.add_relation("ada", "is_a", "noah")
+        self.assertTrue(self.graph.delete_node("noah"))
+        self.assertFalse(self.graph.does_node_exist("noah"))
+        self.assertEqual(self.graph.get_direct_relations(self.graph.get_node("jan")), [])
+        self.assertEqual(self.graph.get_direct_relations(self.graph.get_node("ada")), [])
+
+    def test_generate_context_uses_stable_relation_order(self):
+        self.graph.add_relation("z", "relates_to", "a")
+        self.graph.add_relation("z", "is_a", "b")
+        self.graph.get_node("z").set_activation(0.9)
+        self.graph.save_node("z")
+
+        first = self.graph.generate_context()
+        second = self.graph.generate_context()
+        self.assertEqual(first, second)
+        self.assertLess(first.index("is_a"), first.index("relates_to"))
+
 
 if __name__ == "__main__":
     unittest.main()
