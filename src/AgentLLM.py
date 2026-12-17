@@ -22,7 +22,7 @@ class AgentLLM():
     """
 
 
-    def __init__(self, model: str, config: Config, tools, state, passthrough_tools=None):
+    def __init__(self, model: str, config: Config, tools, state, passthrough_tools=None, capabilities={}):
         """Initialize the AgentLLM with a model, configuration, and tools.
         
         Args:
@@ -36,6 +36,7 @@ class AgentLLM():
         self.config = config
         self.state = state
         self.summary = ""
+        self.capabilities = capabilities
         
         xdg_conf_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
         conf_dir = os.path.join(xdg_conf_home, "louis")
@@ -69,6 +70,12 @@ Your user is named {self.config.get_value("username")}
         self.internal_tool_names = {
             tool["function"]["name"] for tool in self.internal_tools
         }
+
+        # Capabilities are not relayed too, so they need to be stored here
+        self.capabilities_names = {
+                tool["function"]["name"] for tool in self.capabilities
+        }
+
         self.passthrough_tools = [
             tool for tool in (passthrough_tools or [])
             if tool.get("function", {}).get("name") not in self.internal_tool_names
@@ -89,7 +96,7 @@ Your user is named {self.config.get_value("username")}
 
     def is_internal_tool(self, name: str) -> bool:
         """True when the tool is handled directly by LOUIS."""
-        return name in self.internal_tool_names
+        return name in self.internal_tool_names or name in self.capabilities_names
 
     def send(self):
         """Process all messages from the current session and return the text response."""

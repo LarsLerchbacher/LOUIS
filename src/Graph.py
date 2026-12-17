@@ -820,13 +820,26 @@ class Graph(metaclass=Singleton):
             rel.set_weight(rel.get_weight() * factor)
             relations_to_save.append(rel)
 
-    def get_output(self) -> list[Node]:
-        """Return the ten most activated nodes at or above threshold."""
+    def get_output(self, limit: int = 10, include_value_nodes: bool = True) -> list[Node]:
+        """Return the most activated nodes above threshold, ties broken by name."""
+        sql = "SELECT name FROM nodes WHERE activation >= ? "
+        params = [self.threshold]
+        if not include_value_nodes:
+            sql += "AND name NOT LIKE 'value:%' "
+        sql += "ORDER BY activation DESC, name ASC LIMIT ?;"
+        params.append(max(0, int(limit)))
         with self.db_session() as cursor:
-            rows = cursor.execute(
-                "SELECT name FROM nodes WHERE activation >= 0.5 ORDER BY activation DESC LIMIT 10;"
-            ).fetchall()
+            rows = cursor.execute(sql, tuple(params)).fetchall()
         return [self.get_node(row[0]) for row in rows]
+
+    def clear_activation(self) -> None:
+        """Reset all node activations to zero in memory and storage."""
+        with self.db_session() as cursor:
+            cursor.execute("UPDATE nodes SET activation = 0.0;")
+        for node in self.nodes.values():
+            node.set_activation(0.0)
+        self.stack = set()
+        self.fired_nodes = []
 
     def feed_input(self, subj: str, rel: str, obj: str,
                    intent: str = "DEFAULT", negated: bool = False,
@@ -974,7 +987,8 @@ class Graph(metaclass=Singleton):
             return "RELATE"
         return "DEFAULT"
 
-    def query(self, text: str, intent: str = None):
+    def query(self, text: str, intent: str = None, reset_activation: bool = True):
+        """Activate relevant nodes and return their names."""
         text = text.lower()
         if intent is None:
             intent = self.parse_intent(text)
@@ -983,10 +997,15 @@ class Graph(metaclass=Singleton):
         self.log(f"Detected {intent} intent.")
         if not nodes:
             return []
+
+        if reset_activation:
+            self.clear_activation()
+
         for node in nodes[1:]:
             self.stack.add((node, 1.0, 0, 0))
         self.add_activation(nodes[0], 1.0, False, intent)
         self.generate_graph_view()
+        return nodes
 
     def parse_nodes(self, text: str) -> list[str]:
         text = text.lower()
@@ -1092,20 +1111,33 @@ class Graph(metaclass=Singleton):
             property_node, RelationType.HAS_PROPERTY.value, value_node.get_name()
         )
 
-    def generate_context(self) -> str:
+    def generate_context(self, limit: int = 10) -> str:
         """Return readable memory context with node and relation values."""
-        output_nodes = self.get_output()
-        output_relations = set()
-        for node in output_nodes:
+        seed_nodes = self.get_output(limit, include_value_nodes=False)
+        output_nodes = seed_nodes
+        output_relations = []
+        seen_relations = set()
+        for node in seed_nodes:
             relations = sorted(
-                self.get_relations(node), key=lambda x: x.get_weight(), reverse=True
+                self.get_relations(node),
+                key=lambda rel: (
+                    rel.get_type() == RelationType.RELATES_TO,
+                    -rel.get_weight(),
+                    rel.get_subj(),
+                    rel.get_name(),
+                    rel.get_obj(),
+                ),
             )
             for rel in relations:
                 rel_text = str(rel)
-                if rel_text not in output_relations and rel.get_weight():
-                    output_relations.add(rel_text)
-                if len(output_relations) == 10:
+                if rel_text in seen_relations or not rel.get_weight():
+                    continue
+                seen_relations.add(rel_text)
+                output_relations.append(rel_text)
+                if len(output_relations) >= limit:
                     break
+            if len(output_relations) >= limit:
+                break
 
         node_labels = []
         for node in output_nodes:
@@ -1123,25 +1155,55 @@ class Graph(metaclass=Singleton):
         return context
 
     def delete_relation(self, subj, name, obj, negated=None):
-        """Delete a relation, normalising legacy names to the closed vocabulary."""
+        """Delete a relation and report whether one was removed."""
+        subj = str(subj).strip().lower()
+        obj = str(obj).strip().lower()
         relation_type = normalize_relation(name)
         clause = "subj == ? AND type == ? AND obj == ?"
         params = [subj, relation_type.value, obj]
         if negated is not None:
             clause += " AND negated == ?"
             params.append(int(bool(negated)))
+
         with self.db_session() as cursor:
             cursor.execute(f"DELETE FROM relations WHERE {clause};", tuple(params))
+            deleted = cursor.rowcount > 0
+
+        for node_name in (subj, obj):
+            node = self.nodes.get(node_name)
+            if node is None:
+                continue
+            node.relations = [
+                rel for rel in node.get_relations()
+                if not (
+                    rel.get_subj() == subj
+                    and rel.get_name() == relation_type.value
+                    and rel.get_obj() == obj
+                    and (negated is None or rel.get_negated() == bool(negated))
+                )
+            ]
+        return deleted
 
     def delete_node(self, name):
         """Delete a node and all its relations from the graph."""
+        name = str(name).strip().lower()
         with self.db_session() as cursor:
             cursor.execute("DELETE FROM nodes WHERE name == ?;", (name,))
+            deleted = cursor.rowcount > 0
             cursor.execute("DELETE FROM relations WHERE subj == ? OR obj == ?;", (name, name))
+
+        self.nodes.pop(name, None)
+        for node in self.nodes.values():
+            node.relations = [
+                rel for rel in node.get_relations()
+                if rel.get_subj() != name and rel.get_obj() != name
+            ]
+        return deleted
 
     def does_node_exist(self, node):
         """Check whether a node exists in the graph."""
+        node = str(node).strip().lower()
         with self.db_session() as cursor:
             return cursor.execute(
-                "SELECT * FROM nodes WHERE name LIKE ?;", (node,)
-            ).fetchall()
+                "SELECT 1 FROM nodes WHERE name == ? LIMIT 1;", (node,)
+            ).fetchone() is not None

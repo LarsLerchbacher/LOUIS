@@ -122,23 +122,15 @@ def delete(mode: str, subj: str, relation: str = None, obj: str = None) -> None:
             if not graph.does_node_exist(subj):
                 print("The subject node does not exist!")
                 return
-            
-            if not graph.does_node_exist(subj):
+
+            if not obj or not graph.does_node_exist(obj):
                 print("The object node does not exist!")
                 return
-            
-            with graph.db_session() as cursor:
-                if len(cursor.execute("SELECT id FROM relations WHERE subj == ? AND obj == ?;", (subj, obj)).fetchall()) == 0:
-                    print("There is not relation between these two nodes!")
-                    return
-                
-                rel = cursor.execute("SELECT id FROM relations WHERE subj == ? AND type == ? AND obj == ?;", (subj, relation, obj)).fetchall()
-                if not rel:
-                    print("This relation does not exist!")
-                    return
-                else:
-                    cursor.execute("DELETE FROM relations WHERE subj == ? AND type == ? AND obj == ?;", (subj, relation, obj))
-                    print("Sucessfully deleted relation.")
+
+            if graph.delete_relation(subj, relation, obj):
+                print("Successfully deleted relation.")
+            else:
+                print("This relation does not exist!")
     
     except Exception as e:
         logger.error("Something went wrong...")

@@ -11,7 +11,9 @@ import json
 import importlib
 from typing import Dict, List, Any, Callable, Optional
 from Graph import Graph
+from pathlib import Path
 import subprocess
+import sys
 import threading
 import traceback
 import os
@@ -44,6 +46,7 @@ class ChatHandler:
         self.funcs = {}
         self.running_process = None
         self.response = ""
+        self.capabilities = {}
         self.external_tool_handler = None
         self.external_tool_results = {}
         
@@ -254,7 +257,7 @@ class ChatHandler:
         return "delivered"
         
     def memory_get(self, subj: str, intent: str = None) -> str:
-        self.graph.query(subj, intent)
+        self.graph.query(subj, intent, reset_activation=True)
         
         # update stats
         old_mem_get_calls = self.state.get_value("memory_get-calls")
@@ -274,29 +277,42 @@ class ChatHandler:
         return "Successfully wrote to memory"
 
     def memory_delete(self, mode: str = "node", subj: str = "", rel: str = None, obj: str = None):
-        if mode == "NODE":
-            self.graph.delete_node(sub)            
+        """Delete a node or relation from memory through the tool interface."""
+        mode_value = str(mode or "node").strip().upper()
+
+        if mode_value == "NODE":
+            if not subj:
+                return "ERROR: Node deletion requires subj."
+
+            deleted = self.graph.delete_node(subj)
 
             # update stats
-            old_mem_del_calls = self.state.get_value("memory_delete-calls")
+            old_mem_del_calls = self.state.get_value("memory_delete-calls") or 0
             self.state.set_value("memory_delete-calls", old_mem_del_calls + 1)
-            self.state.write() 
-            
+            self.state.write()
+
+            if not deleted:
+                return f"Node '{subj}' was not found."
+
             return f"Deleted '{subj}'"
-        elif mode == "RELATION":
+
+        if mode_value == "RELATION":
             if not subj or not rel or not obj:
-                return "ERROR: One of the required parameters for relation deletion (subj, rel, obj) was not provided! Please try again with all correct parameters."
-            
-            self.graph.delete_rel(subj, name, obj)
-            
+                return "ERROR: Relation deletion requires subj, rel, and obj."
+
+            deleted = self.graph.delete_relation(subj, rel, obj)
+
             # update stats
-            old_mem_del_calls = self.config.get_value("memory_delete-calls")
-            self.config.set_value("memory_delete-calls", old_mem_del_calls + 1)
-            self.config.write() 
-            
-            return "Deleted relation"
-        else:
-            return "Unknown deletion mode"
+            old_mem_del_calls = self.state.get_value("memory_delete-calls") or 0
+            self.state.set_value("memory_delete-calls", old_mem_del_calls + 1)
+            self.state.write()
+
+            if not deleted:
+                return f"Relation '{subj} --[{rel}]--> {obj}' was not found."
+
+            return f"Deleted relation '{subj} --[{rel}]--> {obj}'"
+
+        return "ERROR: Unknown deletion mode. Use NODE or RELATION."
 
     def exec_shell(self, command: str, overwrite: bool = False) -> str:
         if self.running_process is not None and self.running_process.poll() is None and overwrite == False:
@@ -353,14 +369,11 @@ class ChatHandler:
                 for filename in filenames:
                     if filename.endswith(".json"):
                         with open(os.path.join(dirpath, filename)) as file: 
-                            print(os.path.join(dirpath, filename))
                             data.extend(json.load(file).get("tools", []))
-                    elif filename.endswith(".py") != filename:
-                        with open(os.path.join(dirpath, filename)) as file:
-                            code = compile(file.read(), os.path.join(dirpath, filename), 'exec')
-                            exec(code)
-                        ext = globals[filename.removesuffix(".py")]
-                        self.funcs.extend(ext.FUNCS)
+                    elif filename.endswith(".py"):
+                        self.funcs.update(self.load_dynamic_module(os.path.join(dirpath, filename)))
+
+            self.capabilities = data 
 
             for i, t in enumerate(data):
                 if t["function"]["name"] == tool:
@@ -399,7 +412,6 @@ class ChatHandler:
                 for filename in filenames:
                     if filename.endswith(".json"):
                         with open(os.path.join(dirpath, filename)) as file: 
-                            print(os.path.join(dirpath, filename))
                             data.extend(json.load(file).get("tools", []))
 
             for tool in data:
@@ -553,3 +565,18 @@ Do not acknowledge this command or respond conversationally, just summarize.
 
             except Exception as e:
                 self.send_message(f"An error occured while processing your request: {traceback.format_exc()}", True)
+
+    def load_dynamic_module(self, file_path: str):
+        sanitized_name = Path(file_path).stem.replace('-', '_')
+        spec = importlib.util.spec_from_file_location(sanitized_name, file_path)
+        module = importlib.util.module_from_spec(spec)
+        
+        # Register in sys.modules to enable circular imports if needed
+        sys.modules[sanitized_name] = module
+        
+        try:
+            spec.loader.exec_module(module)
+            return module.FUNCS  # Access functions defined in the module
+        except Exception as e:
+            del sys.modules[sanitized_name]  # Clean up on failure
+            raise ImportError(f"Failed to load module {file_path}: {e}") from e
