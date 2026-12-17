@@ -45,6 +45,13 @@
                 <li><code>python main.py graph query</code>: Launches an interactive graph query.</li>
                 <li><code>python main.py graph write</code>: Launches an interactive write mode.</li>
             </ul>
+                        <p>Scheduled jobs in LOUIS are implemented using OpenWebUI's built-in automation feature. They use standard RFC 5545 RRULE strings, rather than cron expressions or fixed intervals.</p>
+<p>To configure this functionality correctly, you must have an OpenWebUI server running and configured with a valid API key that has the appropriate permissions to create automations. The relevant configuration is stored in your user-specific directory (~/.config/louis/config.json), under keys named 'openwebui_url' for the base URL of Open WebUI (typically http://localhost:3000 if using Docker defaults) and 'api_key', which holds a JWT token from an existing authenticated session or newly generated API key.</p>
+<p>To see all currently scheduled jobs:</p><pre><code>louis cron list</code></pre><p>Add new automation tasks via command line (the three arguments are name, prompt, rrule_string):</p><pre><code># Create daily job with custom RRULE syntax: FREQ=DAILY;INTERVAL=1
+louis cron add 'Daily check-in' 'Check system health and provide updates!' 'FREQ=DAILY;INTERVAL=1'</code></pre><h4>Remove a Job by ID</h4>
+<pre><code># To delete an existing job, simply use: 
+python main.py cron remove JOB_ID_HERE</code></pre>
+
             <h3>Notes</h3>
             <ul>
                 <li>UNVERIFIED (added in previous versions, I'll test it soon): The server can only handle one request at a time.</li>
