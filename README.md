@@ -51,6 +51,16 @@ The LOUIS CLI also has support for manual memory interactions, to view or edit t
 `python main.py graph write` Writes a fact to memory. State the fact in VERY simple language. The extractor LLM easily misinterprets stuff (especially if the sentece is more complex than the following form), so try to stick to one fact per sentence. Facts should be rephrasable to the form: `subj --- relation --> object`. This is what the graph stores internally.
 
 
+### Cron Management (Automations)
+The `cron` command is a wrapper around OpenWebUI's automations API. It lets you create and manage scheduled prompts that run LOUIS automatically on a recurring schedule. To use it, make sure your config file contains valid values for the keys `openwebui_url`, `openwebui_token`, and (optionally) `openwebui_ca_cert`. The command is split into five subcommands:
+
+`python main.py cron list`: lists all existing automations from the OpenWebUI instance. Returns a JSON array with each automation's ID, name, prompt, etc.<br>
+`python main.py cron add NAME PROMPT RRULE`: adds a new automation. Provide a human-readable `NAME`, an actual `PROMPT` that will be executed by the agent (e.g., "Check for system updates"), and a standard RFC 5545-compatible recurrence rule (`RRULE`) to define when it runs. The model used is set from the LOUIS configuration.<br>
+`python main.py cron update ID NAME PROMPT RRULE IS_ACTIVE`: modifies an existing automation. All parameters work just like in `cron add`, except that you specify which automation to modify by giving its unique ID and adding a Boolean flag indicating if it should be active or not. The string value can be either "true" or "false", depending on whether the prompt will run automatically.<br>
+`python main.py cron delete ID`: removes an automation from OpenWebUI. Replace `ID` with the appropriate ID returned by the list command.<br>
+`python main.py cron run ID`: triggers a specific automation immediately without waiting for its scheduled time. This is useful for debugging prompts before enabling them on their normal schedule.<br>
+
+
 ## What makes LOUIS special
 
 Aside from the fact, that it uses a semantic network as its main memory system, LOUIS also features a custom interaction loop:
