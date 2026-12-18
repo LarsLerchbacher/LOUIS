@@ -274,10 +274,6 @@ if __name__ == "__main__":
     delete_relation_parser.add_argument("relation")
     delete_relation_parser.add_argument("obj")
     show_parser = graph_subparsers.add_parser("show", help="Show the memory of the agent as a graph in your webbrowser")
-    migrate_parser = graph_subparsers.add_parser("migrate", help="Migrate the graph database to the v2 schema")
-    migrate_group = migrate_parser.add_mutually_exclusive_group(required=True)
-    migrate_group.add_argument("--dry-run", action="store_true", help="Create a backup and print migration counts")
-    migrate_group.add_argument("--execute", action="store_true", help="Apply the migration after review")
     
     cron_parser = subparsers.add_parser("cron", help="Manage automated prompts using OpenWebUI's automations API")
     cron_subparser = cron_parser.add_subparsers(dest="cron_command", metavar="CRON_COMMAND")
@@ -335,9 +331,10 @@ if __name__ == "__main__":
     cleanup_old_files(log_dir)
     cleanup_old_files(session_dir)
     
-    graph = None
-    if not (args.command == "graph" and args.graph_command == "migrate"):
-        graph = Graph(config.get_value("name"), logger, config)
+
+    migrate_graph(execute=False)
+    migrate_graph(execute=True)
+    graph = Graph(config.get_value("name"), logger, config)
 
     try:
         match args.command:
@@ -355,8 +352,6 @@ if __name__ == "__main__":
                             delete("node", args.node)
                         else:
                             delete("relation", args.subj, args.relation, args.obj)
-                    case "migrate":
-                        migrate_graph(execute=args.execute)
                     case "show":
                         graph.generate_graph_view()
 
