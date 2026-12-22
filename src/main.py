@@ -332,7 +332,6 @@ if __name__ == "__main__":
     cleanup_old_files(session_dir)
     
 
-    migrate_graph(execute=False)
     migrate_graph(execute=True)
     graph = Graph(config.get_value("name"), logger, config)
 

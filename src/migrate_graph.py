@@ -75,6 +75,29 @@ def table_columns(cursor, table: str) -> set[str]:
     return {row[1] for row in cursor.execute(f"PRAGMA table_info({table});").fetchall()}
 
 
+def migration_needed(db_path: str) -> bool:
+    """Return True when an existing database still has the v1 graph schema."""
+    if not os.path.isfile(db_path):
+        return False
+
+    connection = sqlite3.connect(db_path)
+    try:
+        cursor = connection.cursor()
+        tables = {
+            row[0] for row in cursor.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table';"
+            ).fetchall()
+        }
+        if "nodes" not in tables or "relations" not in tables:
+            return False
+
+        missing_relations = REQUIRED_RELATION_COLUMNS - table_columns(cursor, "relations")
+        missing_nodes = REQUIRED_NODE_COLUMNS - table_columns(cursor, "nodes")
+        return bool(missing_relations or missing_nodes)
+    finally:
+        connection.close()
+
+
 def add_missing_columns(cursor) -> list[str]:
     """Add all v2 columns idempotently and return the executed statements."""
     applied = []
@@ -173,6 +196,13 @@ def print_report(db_path: str, backup_dir: str, applied: list[str],
 def migrate(db_path: str | None = None, execute: bool = False) -> int:
     """Run backup, dry-run report, and optional schema execution."""
     db_path = db_path or default_db_path()
+    if not os.path.isfile(db_path):
+        print(f"Database not found, skipping migration: {db_path}")
+        return 0
+    if not migration_needed(db_path):
+        print(f"Database schema is current, skipping migration: {db_path}")
+        return 0
+
     backup_dir = backup_graph(db_path)
     if not verify_backup(backup_dir):
         raise RuntimeError(f"Backup verification failed: {backup_dir}")

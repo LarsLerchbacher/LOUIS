@@ -46,6 +46,60 @@ class RelationVocabularyTests(unittest.TestCase):
 
 
 class MigrationTests(unittest.TestCase):
+    def test_missing_database_is_skipped(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = os.path.join(temp_dir, "graph.sqlite")
+            self.assertEqual(migrate(db_path, execute=True), 0)
+            self.assertFalse(os.path.exists(db_path))
+            self.assertEqual(os.listdir(temp_dir), [])
+
+    def test_current_database_is_skipped(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = os.path.join(temp_dir, "graph.sqlite")
+            connection = sqlite3.connect(db_path)
+            connection.execute("""CREATE TABLE nodes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name VARCHAR(100) NOT NULL,
+                activation DOUBLE NOT NULL,
+                value_type VARCHAR(20),
+                value_text TEXT,
+                unit VARCHAR(20)
+            );""")
+            connection.execute("""CREATE TABLE relations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subj VARCHAR(100) NOT NULL,
+                name VARCHAR(100) NOT NULL,
+                type VARCHAR(30) NOT NULL DEFAULT 'relates_to',
+                obj VARCHAR(100) NOT NULL,
+                weight DOUBLE NOT NULL,
+                last_decayed VARCHAR(20),
+                negated BOOLEAN NOT NULL DEFAULT 0,
+                value_type VARCHAR(20),
+                value_text TEXT,
+                unit VARCHAR(20)
+            );""")
+            connection.execute(
+                "INSERT INTO relations (subj, name, type, obj, weight) "
+                "VALUES (?, ?, ?, ?, ?);",
+                ("a", "is_a", "is_a", "b", 0.5),
+            )
+            connection.commit()
+            connection.close()
+
+            self.assertEqual(migrate(db_path, execute=True), 0)
+            self.assertEqual(os.listdir(temp_dir), ["graph.sqlite"])
+
+            connection = sqlite3.connect(db_path)
+            rows = connection.execute(
+                "SELECT subj, type, obj FROM relations;"
+            ).fetchall()
+            connection.close()
+            self.assertEqual(rows, [("a", "is_a", "b")])
+
     def test_legacy_database_migrates(self):
         import tempfile
 
