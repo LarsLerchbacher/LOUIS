@@ -10,11 +10,9 @@ L.O.U.I.S
 ╚══════╝╚═╝ ╚═════╝ ╚═╝ ╚═════╝ ╚═╝╚═╝╚═╝╚══════╝╚═╝
     Lars Optimized Useful Intelligent System
 ```
-> [!NOTE]
-> I am very sorry for the problems in recent updates. I think that I have fixed most remaining issues now. Thank you for your patience!
 
 > [!WARNING]  
-> LOUIS is an experimental personal project and is currently under active development. Some features may be unstable.
+> LOUIS is an experimental personal project and is currently under active development. Some features may be unstable. You can report any problems on [GitHub](https://github.com/LarsLerchbacher/LOUIS/issues)
 
 > [!CAUTION]
 > THIS PROJECT TRADES CONTROL OVER THE AIs ACTIONS FOR AN INDEPENDENT AGENT! In light of recent evens, it may be wise to only run this agent in a sandboxed environment such as a container with limited file access and never let it touch critical files and infrastructure by using external safeguards.
