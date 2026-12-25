@@ -558,7 +558,7 @@ Do not acknowledge this command or respond conversationally, just summarize.
                     if self.response_queue and self.event_loop:
                         self.event_loop.call_soon_threadsafe(self.response_queue.put_nowait, response.choices[0].message.content)
                     
-                if !response.choices[0].message.tool_calls:
+                if not response.choices[0].message.tool_calls:
                     # Update stats
                     old_message_calls = self.state.get_value("message-calls")
                     self.state.set_value("message-calls", old_message_calls + 1)
